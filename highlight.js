@@ -3,6 +3,19 @@
 // Fields whose value is a text for people, not a formula.
 const PLAIN_FIELDS = new Set(["doctype", "name", "display-name", "intention", "version"]);
 
+// Fields that hold elements by their name. The names have no color, like in a formula.
+const NAMED_FIELDS = new Set([
+  "inputs",
+  "static",
+  "derived",
+  "selects",
+  "structures",
+  "properties",
+  "results",
+  "display-names",
+  "expected-derived",
+]);
+
 const FORMULA = new RegExp(
   [
     /(?<text>"(?:\\.|[^"\\])*"?)/,
@@ -45,7 +58,7 @@ function textTokens(literal) {
 /** Splits a module into [kind, text] pairs that joined are the same module. */
 function moduleTokens(source) {
   const tokens = [];
-  let labels = null; // indentation of the current `display-names`
+  const parents = []; // the keys that contain the current line
   let isPlain = false; // whether the lines with `>` belong to a plain field
   source.split("\n").forEach((line, index) => {
     if (index > 0) tokens.push(["", "\n"]);
@@ -53,7 +66,7 @@ function moduleTokens(source) {
     tokens.push(["", indent]);
     if (rest.startsWith("#")) return tokens.push(["mark", rest]);
     if (!rest) return;
-    if (labels !== null && indent.length <= labels) labels = null;
+    while (parents.length && parents.at(-1).indent >= indent.length) parents.pop();
 
     const marked = rest.match(/^([->])( .*)?$/s);
     if (marked) {
@@ -65,11 +78,13 @@ function moduleTokens(source) {
     const field = rest.match(/^([^:]+?)(:)( .*)?$/s);
     if (!field) return tokens.push(["", rest]);
     const [, key, colon, value = ""] = field;
-    isPlain = labels !== null || PLAIN_FIELDS.has(key);
-    tokens.push(["key", key], ["mark", colon]);
-    if (key === "type") tokens.push(["type", value]);
+    const parent = parents.at(-1);
+    const isName = parent !== undefined && !parent.isName && NAMED_FIELDS.has(parent.key);
+    parents.push({ indent: indent.length, key, isName });
+    isPlain = isName ? parent.key === "display-names" : PLAIN_FIELDS.has(key);
+    tokens.push([isName ? "" : "key", key], ["mark", colon]);
+    if (key === "type" && !isName) tokens.push(["type", value]);
     else tokens.push(...(isPlain ? [["", value]] : formulaTokens(value)));
-    if (key === "display-names") labels = indent.length;
   });
   return tokens;
 }

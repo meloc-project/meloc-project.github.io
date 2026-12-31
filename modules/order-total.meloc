@@ -2,8 +2,7 @@ doctype: meloc@0.1.0/module
 name: order-total
 
 inputs:
-  -
-    name: subtotal
+  subtotal:
     type: number
     rules:
       min-value: 0
