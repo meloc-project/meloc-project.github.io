@@ -1,0 +1,48 @@
+doctype: meloc@0.1.0/module
+name: budget-calculator
+
+output:
+  type: text
+  formula:
+    > "Income: {income}\n"
+    > .add(
+    >   "Total expenses: {total-expenses}\n"
+    > ).add(
+    >   "Balance: {balance}\n"
+    > )
+
+derived:
+  -
+    name: total-expenses
+    type: number
+    formula: expenses.transform(it.amount).sum
+  -
+    name: balance
+    type: number
+    formula: income.subtract(total-expenses)
+
+static:
+  -
+    name: income
+    type: number
+    value: 2000
+  -
+    name: expenses
+    type: list(expense)
+    value:
+      > list(
+      >   expense(name: "Housing", amount: 800),
+      >   expense(name: "Food", amount: 300),
+      >   expense(name: "Transport", amount: 100)
+      > )
+
+structures:
+  -
+    name: expense
+    properties:
+      -
+        name: name
+        type: text
+      -
+        name: amount
+        type: number

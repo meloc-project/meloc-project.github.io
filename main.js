@@ -1,0 +1,245 @@
+"use strict";
+
+// Their documents are in the folder `modules`.
+const EXAMPLES = ["order-total", "hello", "budget-calculator", "customer-discount"];
+
+// Something to see from the start, without having to write anything.
+const FIRST_VALUES = {
+  "order-total": { subtotal: "200" },
+  "customer-discount": { subtotal: "200", kind: "customer.member" },
+};
+
+let compiled;
+let meloc;
+
+async function start() {
+  const response = await fetch("meloc.wasm");
+  if (!response.ok) throw new Error(`meloc.wasm: ${response.status}`);
+  compiled = await WebAssembly.compile(await response.arrayBuffer());
+  meloc = (await WebAssembly.instantiate(compiled)).exports;
+}
+
+/** Executes a module with the inputs written as Meloc expressions. */
+function run(source, inputs) {
+  const parts = [source, ...Object.entries(inputs).flat()];
+  const request = new TextEncoder().encode(
+    parts.map((part) => part.replaceAll("\0", "")).join("\0"),
+  );
+  const start = meloc.reserve(request.length);
+  new Uint8Array(meloc.memory.buffer, start, request.length).set(request);
+  const answer = meloc.run(start, request.length);
+  const length = new DataView(meloc.memory.buffer).getUint32(answer, true);
+  const text = new TextDecoder().decode(
+    new Uint8Array(meloc.memory.buffer, answer + 4, length),
+  );
+  meloc.release(answer, length + 4);
+  return JSON.parse(text);
+}
+
+const plainType = (input) => input.type.replace(/\?$/, "");
+
+/** Texts are written without quotes in the form, and the rest as in Meloc. */
+function expression(input, value) {
+  if (plainType(input) !== "text") return value.trim();
+  const escaped = value.replace(/[\\"{}]/g, "\\$&").replaceAll("\n", "\\n");
+  return `"${escaped}"`;
+}
+
+/** Reads a module of this server, so that its links always use its last version. */
+async function readModule(name) {
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error("The name of the module is not valid.");
+  const response = await fetch(`modules/${name}.meloc`, { cache: "no-cache" });
+  // this server answers with its home page when a file does not exist
+  const isPage = response.headers.get("Content-Type")?.startsWith("text/html");
+  if (!response.ok || isPage) throw new Error(`There is no module '${name}'.`);
+  return response.text();
+}
+
+async function through(bytes, stream) {
+  return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
+}
+
+/** Writes a module as text that fits in a link. */
+async function pack(source) {
+  const bytes = new Uint8Array(await through(source, new CompressionStream("deflate-raw")));
+  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+async function unpack(text) {
+  try {
+    const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(
+      await through(bytes, new DecompressionStream("deflate-raw")),
+    );
+  } catch {
+    throw new Error("The link is not complete.");
+  }
+}
+
+/** Says which value a rule needs, without the name of the rule. */
+function ruleProblem(message) {
+  const [, rule, limit] = message.match(/but '([a-z-]+)' is (.+)$/) ?? [];
+  switch (rule) {
+    case "min-value":
+      return `The lowest value is ${limit}.`;
+    case "max-value":
+      return `The highest value is ${limit}.`;
+    case "is-integer":
+      return "Write a number without decimals.";
+    default:
+      return message;
+  }
+}
+
+/** Turns a safe name into words: `customer-discount` is "Customer discount". */
+function words(name) {
+  const text = name.replaceAll("-", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// The calculator of a module is `#app=name`, or `#code=...` with the module inside.
+// What follows `#` is never sent to the server.
+const LINK = location.hash.match(/^#(app|code)=(.+)$/);
+addEventListener("hashchange", () => location.reload());
+
+document.addEventListener("alpine:init", () => {
+  Alpine.data("playground", () => ({
+    examples: EXAMPLES,
+    example: "order-total",
+    isApp: LINK !== null,
+    isReady: false,
+    source: "",
+    original: "",
+    link: "",
+    values: {},
+    inputs: [],
+    module: null,
+    output: null,
+    error: null,
+    answer: {},
+
+    async init() {
+      try {
+        await start();
+        this.$watch("source", () => this.updateLink());
+        if (this.isApp) {
+          const [, kind, value] = LINK;
+          this.source = await (kind === "app" ? readModule : unpack)(value);
+          this.execute();
+          document.title = this.title;
+        } else {
+          await this.load();
+        }
+      } catch (err) {
+        this.error = `The page could not be loaded. ${err.message}`;
+      }
+      this.isReady = true;
+    },
+
+    async load() {
+      const example = this.example;
+      const source = await readModule(example);
+      if (example !== this.example) return;
+      this.original = source;
+      this.source = source;
+      this.values = { ...FIRST_VALUES[example] };
+      this.execute();
+      this.updateLink();
+    },
+
+    /** The link of an edited module has the module inside. */
+    async updateLink() {
+      const source = this.source;
+      const link =
+        source === this.original ? `#app=${this.example}` : `#code=${await pack(source)}`;
+      if (source === this.source) this.link = link;
+    },
+
+    get title() {
+      if (!this.module) return "Calculator";
+      const { name, label } = this.module;
+      return label === name ? words(name) : label;
+    },
+
+    labelOf({ name, label }) {
+      return this.isApp && label === name ? words(name) : label;
+    },
+
+    /** What is wrong with the value of an input, for who only sees the calculator. */
+    problemOf(input) {
+      const { code, place, message } = this.answer;
+      if (!this.isApp || place !== `input '${input.name}'` || code === "input/missing") return "";
+      if (code === "value/rule-not-met") return ruleProblem(message);
+      if (plainType(input) === "number") return "Write a number, such as 99.5.";
+      return message;
+    },
+
+    /** Whether the calculator only waits for a correct value. */
+    get isWaiting() {
+      return /^input '[^']*'$/.test(this.answer.place ?? "");
+    },
+
+    get canBreak() {
+      return this.source.includes("if subtotal > 100");
+    },
+
+    breakRule() {
+      this.source = this.source.replace("if subtotal > 100", "if subtotal >= 100");
+      this.execute();
+      // shows what has changed, but without opening the keyboard of a phone
+      if (matchMedia("(pointer: fine)").matches) {
+        this.$nextTick(() => {
+          const change = this.source.indexOf(">= 100");
+          this.$refs.source.focus();
+          this.$refs.source.setSelectionRange(change, change + 2);
+        });
+      }
+    },
+
+    execute() {
+      if (!meloc) return;
+      try {
+        let answer = run(this.source, this.provided());
+        if (answer.inputs && JSON.stringify(answer.inputs) !== JSON.stringify(this.inputs)) {
+          this.inputs = answer.inputs;
+          for (const { name } of this.inputs) this.values[name] ??= "";
+          answer = run(this.source, this.provided());
+        }
+        this.answer = answer;
+        this.module = answer.module ?? null;
+        this.output = answer.output;
+        this.error = answer.error ?? null;
+      } catch (err) {
+        // the memory of the interpreter cannot be trusted after a failure
+        meloc = new WebAssembly.Instance(compiled).exports;
+        this.answer = {};
+        this.error = `The interpreter failed. This is a bug in Meloc: ${err.message}`;
+      }
+    },
+
+    /** The inputs of the module that have a value; an empty field is omitted. */
+    provided() {
+      return Object.fromEntries(
+        this.inputs
+          .filter(({ name }) => this.values[name]?.trim())
+          .map((input) => [input.name, expression(input, this.values[input.name])]),
+      );
+    },
+
+    choices(input) {
+      if (plainType(input) === "assertion") {
+        return ["yes", "no"].map((value) => ({ value, label: value }));
+      }
+      return input.options;
+    },
+
+    hint(input) {
+      const type = plainType(input);
+      if (type === "text") return "";
+      if (type === "number") return "0";
+      return type.startsWith("list(") ? "list(…)" : `${type}(…)`;
+    },
+  }));
+});

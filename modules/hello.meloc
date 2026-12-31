@@ -1,0 +1,11 @@
+doctype: meloc@0.1.0/module
+name: hello
+
+output:
+    type: text
+    formula: if name = some then "Hello, {name}!" else "Hello, world!"
+
+inputs:
+    -
+        name: name
+        type: text?

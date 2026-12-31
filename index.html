@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="vendor/bulma@1.0.4.css" />
+    <link rel="icon" type="image/png" href="logo.png" />
+    <title>Try Meloc</title>
+    <meta name="description" content="Business rules that anyone can read, and that refuse to run when they fail their own tests. Try them in your browser." />
+    <style>
+      /* The colors of the logo: the apple, its leaf, and its stem. */
+      :root {
+        --bulma-link-h: 18deg;
+        --bulma-link-s: 90%;
+        --bulma-link-l: 50%;
+        --bulma-success-h: 82deg;
+        --bulma-warning-h: 35deg;
+        --bulma-danger-h: 6deg;
+        --token-key: #b23c06;
+        --token-word: #c4183c;
+        --token-number: #7a5a00;
+        --token-text: #47700c;
+        --token-member: #0b6478;
+        --token-mark: #6e6a66;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --token-key: #ff9a5c;
+          --token-word: #ff7a85;
+          --token-number: #fccb6a;
+          --token-text: #b5dc4a;
+          --token-member: #7fcfe0;
+          --token-mark: #a09a94;
+        }
+      }
+      html {
+        background-color: var(--bulma-scheme-main-bis);
+      }
+      /* The icons are from Font Awesome Free 7.3.1, CC BY 4.0, https://fontawesome.com */
+      .icon svg {
+        fill: currentColor;
+        height: 1em;
+      }
+      /* The colors are in a layer behind the text area, whose text is transparent. */
+      .editor {
+        height: 38rem;
+        position: relative;
+      }
+      .editor > * {
+        font-family: var(--bulma-family-code);
+        font-size: 0.875rem;
+        line-height: 1.5;
+        white-space: pre;
+        tab-size: 8;
+      }
+      .editor-colors {
+        background-color: var(--bulma-scheme-main);
+        border: 1px solid transparent;
+        border-radius: var(--bulma-radius);
+        color: var(--bulma-text-strong);
+        inset: 0;
+        overflow: hidden;
+        padding: calc(0.75em - 1px);
+        position: absolute;
+      }
+      .editor .textarea {
+        background-color: transparent;
+        caret-color: var(--bulma-text-strong);
+        color: transparent;
+        height: 100%;
+        max-height: none;
+        padding: calc(0.75em - 1px);
+        position: relative;
+        resize: none;
+      }
+      .editor .textarea::selection {
+        background-color: hsl(35deg 95% 55% / 0.35);
+      }
+      .token-key { color: var(--token-key); }
+      .token-text { color: var(--token-text); }
+      .token-number { color: var(--token-number); }
+      .token-word { color: var(--token-word); }
+      .token-member, .token-type { color: var(--token-member); }
+      .token-mark { color: var(--token-mark); }
+      @media (max-width: 768px) {
+        .editor {
+          height: 20rem;
+        }
+        /* the result stays in sight, above the editor */
+        .panels {
+          display: flex;
+          flex-direction: column-reverse;
+        }
+      }
+      .logo {
+        display: block;
+        height: auto;
+        width: 64px;
+      }
+      [x-cloak], [hidden] {
+        display: none !important;
+      }
+      /* the calculator only has the form and its result */
+      .is-app {
+        margin: 0 auto;
+        max-width: 30rem;
+      }
+      .is-app .panels {
+        display: block;
+      }
+      .is-app .panels > .column {
+        width: 100%;
+      }
+      .calculation {
+        font-size: 1.5rem;
+        font-weight: 600;
+      }
+      .result, .calculation {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+    <script defer src="highlight.js"></script>
+    <script defer src="main.js"></script>
+    <script defer src="vendor/alpinejs@3.17.5.js"></script>
+  </head>
+  <body>
+    <main class="container" x-data="playground" x-cloak>
+      <section class="section" :class="{ 'is-app': isApp }">
+        <header class="media is-align-items-center mb-5" :hidden="!(!isApp)">
+          <div class="media-left">
+            <img class="logo" src="logo.png" alt="" width="64" height="65" />
+          </div>
+          <div class="media-content">
+            <h1 class="title">Try Meloc</h1>
+            <p class="subtitle">
+              Business rules that anyone can read, and that refuse to run when they
+              fail their own tests.
+            </p>
+          </div>
+        </header>
+        <header class="mb-5" :hidden="!(isApp)">
+          <h1 class="title is-4" x-text="title"></h1>
+          <p class="subtitle is-6" :hidden="!(module?.intention)" x-text="module?.intention"></p>
+        </header>
+
+        <div class="field is-grouped is-grouped-multiline mb-5" :hidden="!(!isApp)">
+          <div class="control has-icons-left">
+            <div class="select">
+              <select aria-label="Example" x-model="example" @change="load()">
+                <template x-for="name in examples" :key="name">
+                  <option :value="name" x-text="name"></option>
+                </template>
+              </select>
+            </div>
+            <span class="icon is-left"><svg viewBox="0 0 384 512" aria-hidden="true"><path d="M0 64C0 28.7 28.7 0 64 0L213.5 0c17 0 33.3 6.7 45.3 18.7L365.3 125.3c12 12 18.7 28.3 18.7 45.3L384 448c0 35.3-28.7 64-64 64L64 512c-35.3 0-64-28.7-64-64L0 64zm208-5.5l0 93.5c0 13.3 10.7 24 24 24L325.5 176 208 58.5zM120 256c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-144 0zm0 96c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-144 0z" /></svg></span>
+          </div>
+          <div class="control">
+            <button class="button" @click="load()">
+              <span class="icon"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M24 192l144 0c9.7 0 18.5-5.8 22.2-14.8s1.7-19.3-5.2-26.2l-46.7-46.7c75.3-58.6 184.3-53.3 253.5 15.9 75 75 75 196.5 0 271.5s-196.5 75-271.5 0c-10.2-10.2-19-21.3-26.4-33-9.5-14.9-29.3-19.3-44.2-9.8s-19.3 29.3-9.8 44.2C49.7 408.7 61.4 423.5 75 437 175 537 337 537 437 437S537 175 437 75C342.8-19.3 193.3-24.7 92.7 58.8L41 7C34.1 .2 23.8-1.9 14.8 1.8S0 14.3 0 24L0 168c0 13.3 10.7 24 24 24z" /></svg></span>
+              <span>Reset</span>
+            </button>
+          </div>
+          <div class="control" :hidden="!(canBreak)">
+            <button class="button is-warning" @click="breakRule()">
+              <span class="icon"><svg viewBox="0 0 640 512" aria-hidden="true"><path d="M246.9 18.3L271 3.8c21.6-13 46.3-19.8 71.5-19.8 36.8 0 72.2 14.6 98.2 40.7l63.9 63.9c15 15 23.4 35.4 23.4 56.6l0 30.9 19.7 19.7 0 0c15.6-15.6 40.9-15.6 56.6 0s15.6 40.9 0 56.6l-64 64c-15.6 15.6-40.9 15.6-56.6 0s-15.6-40.9 0-56.6L464 240 433.1 240c-21.2 0-41.6-8.4-56.6-23.4l-49.1-49.1c-15-15-23.4-35.4-23.4-56.6l0-12.7c0-11.2-5.9-21.7-15.5-27.4l-41.6-25c-10.4-6.2-10.4-21.2 0-27.4zM50.7 402.7l222.1-222.1 90.5 90.5-222.1 222.1c-25 25-65.5 25-90.5 0s-25-65.5 0-90.5z" /></svg></span>
+              <span>Break the rule</span>
+            </button>
+          </div>
+          <div class="control">
+            <a class="button" target="_blank" :href="link">
+              <span class="icon"><svg viewBox="0 0 384 512" aria-hidden="true"><path d="M64 0C28.7 0 0 28.7 0 64L0 448c0 35.3 28.7 64 64 64l256 0c35.3 0 64-28.7 64-64l0-384c0-35.3-28.7-64-64-64L64 0zM96 64l192 0c17.7 0 32 14.3 32 32l0 32c0 17.7-14.3 32-32 32L96 160c-17.7 0-32-14.3-32-32l0-32c0-17.7 14.3-32 32-32zm16 168a24 24 0 1 1 -48 0 24 24 0 1 1 48 0zm80 24a24 24 0 1 1 0-48 24 24 0 1 1 0 48zm128-24a24 24 0 1 1 -48 0 24 24 0 1 1 48 0zM88 352a24 24 0 1 1 0-48 24 24 0 1 1 0 48zm128-24a24 24 0 1 1 -48 0 24 24 0 1 1 48 0zm80 24a24 24 0 1 1 0-48 24 24 0 1 1 0 48zM64 424c0-13.3 10.7-24 24-24l112 0c13.3 0 24 10.7 24 24s-10.7 24-24 24L88 448c-13.3 0-24-10.7-24-24zm232-24c13.3 0 24 10.7 24 24s-10.7 24-24 24-24-10.7-24-24 10.7-24 24-24z" /></svg></span>
+              <span>Open as calculator</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="columns panels">
+          <div class="column is-7" :hidden="!(!isApp)">
+            <label class="label" for="source">Module</label>
+            <div class="editor">
+              <div class="editor-colors" aria-hidden="true" x-ref="colors" x-effect="highlight($el, source)"></div>
+              <textarea
+                id="source"
+                x-ref="source"
+                class="textarea"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                x-model="source"
+                @scroll="$refs.colors.scrollTo($el.scrollLeft, $el.scrollTop)"
+                @input.debounce.200ms="execute()"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="column is-5">
+            <h2 class="title is-5" :hidden="!(!isApp)">Inputs</h2>
+            <p class="mb-4" :hidden="!(!isApp && !inputs.length)">This module has no inputs.</p>
+            <template x-for="input in inputs" :key="input.name + input.type">
+              <div class="field">
+                <label class="label" :for="'input-' + input.name">
+                  <span x-text="labelOf(input)"></span>
+                  <span class="tag" :hidden="!(!isApp)" x-text="input.type"></span>
+                  <span class="tag" :hidden="!(isApp && input.type.endsWith('?'))">optional</span>
+                </label>
+                <div class="control">
+                  <template x-if="choices(input).length">
+                    <div class="select is-fullwidth">
+                      <select
+                        :id="'input-' + input.name"
+                        x-model="values[input.name]"
+                        @change="execute()"
+                      >
+                        <option value="">—</option>
+                        <template x-for="choice in choices(input)" :key="choice.value">
+                          <option
+                            :value="choice.value"
+                            :selected="choice.value === values[input.name]"
+                            x-text="choice.label"
+                          ></option>
+                        </template>
+                      </select>
+                    </div>
+                  </template>
+                  <template x-if="!choices(input).length">
+                    <input
+                      class="input"
+                      autocomplete="off"
+                      :class="{ 'is-danger': problemOf(input) }"
+                      :inputmode="plainType(input) === 'number' ? 'decimal' : 'text'"
+                      :id="'input-' + input.name"
+                      :placeholder="hint(input)"
+                      x-model="values[input.name]"
+                      @input.debounce.200ms="execute()"
+                    />
+                  </template>
+                </div>
+                <p class="help" :hidden="!(input.intention)" x-text="input.intention"></p>
+                <p class="help is-danger" :hidden="!(problemOf(input))" x-text="problemOf(input)"></p>
+              </div>
+            </template>
+
+            <h2 class="title is-5 mt-5">Result</h2>
+            <div aria-live="polite" :hidden="!(isApp)">
+              <p class="calculation" :hidden="!(isReady && error === null)" x-text="output ?? '—'"></p>
+              <p :hidden="!(isReady && error !== null && isWaiting)" x-text="answer.code === 'input/missing' ? 'Fill in the form to see the result.' : 'Correct the value in red to see the result.'"></p>
+              <article class="message is-danger" :hidden="!(error !== null && !isWaiting)">
+                <div class="message-body">
+                  <p>This calculator cannot give a result.</p>
+                  <p class="help result is-family-code" x-text="error"></p>
+                </div>
+              </article>
+            </div>
+            <div aria-live="polite" :hidden="!(!isApp)">
+              <article class="message is-success" :hidden="!(error === null)">
+                <div class="message-header"><p>Output</p></div>
+                <div class="message-body result is-family-code" x-text="isReady ? output ?? 'This module has no output.' : 'Loading…'"></div>
+              </article>
+              <article class="message is-danger" :hidden="!(error !== null)">
+                <div class="message-header"><p>The module did not run</p></div>
+                <div class="message-body result is-family-code" x-text="error"></div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <p class="help" :hidden="!isApp">
+          Made with <a href="./">Meloc</a>. Prototype: nothing you write leaves this page.
+        </p>
+        <div class="content is-small mt-5" :hidden="isApp">
+          <p>
+            Prototype. Meloc runs inside your browser: nothing you write leaves this
+            page.
+          </p>
+          <p>
+            <a href="https://github.com/meloc-project/meloc#readme">What is Meloc?</a> ·
+            <a href="https://github.com/meloc-project/meloc/blob/main/spec/index.md">Specification</a> ·
+            <a href="https://github.com/meloc-project/meloc/issues">Tell us what was confusing</a>
+          </p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

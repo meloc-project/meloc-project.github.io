@@ -1,0 +1,51 @@
+doctype: meloc@0.1.0/module
+name: customer-discount
+
+inputs:
+  -
+    name: subtotal
+    display-name: Subtotal (€)
+    type: number
+    rules:
+      min-value: 0
+  -
+    name: kind
+    display-name: Type of customer
+    intention: Leave it empty for someone without an account.
+    type: customer?
+
+selects:
+  -
+    name: customer
+    options:
+      - regular
+      - member
+      - employee
+    display-names:
+      regular: Regular customer
+      member: Club member ⭐
+      employee: Employee
+
+derived:
+  -
+    name: discount
+    type: number
+    result-by-option:
+      property: kind
+      results:
+        none: 0
+        regular: 0
+        member: 0.05
+        employee: 0.2
+
+output:
+  type: number
+  formula: subtotal.multiply(1.subtract(discount)).round-to(2)
+
+tests:
+  -
+    intention: Club members get a 5% discount.
+    inputs:
+      subtotal: 100
+      kind: customer.member
+    expected-output: 95
