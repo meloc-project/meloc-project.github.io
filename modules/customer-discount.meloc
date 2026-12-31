@@ -2,18 +2,21 @@ doctype: meloc@0.1.0/module
 name: customer-discount
 
 inputs:
-  subtotal:
+  -
+    name: subtotal
     display-name: Subtotal (€)
     type: number
     rules:
       min-value: 0
-  kind:
+  -
+    name: kind
     display-name: Type of customer
     intention: Leave it empty for someone without an account.
     type: customer?
 
 selects:
-  customer:
+  -
+    name: customer
     options:
       - regular
       - member
@@ -24,7 +27,8 @@ selects:
       employee: Employee
 
 derived:
-  discount:
+  -
+    name: discount
     type: number
     result-by-option:
       property: kind

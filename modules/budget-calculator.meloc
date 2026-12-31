@@ -12,18 +12,22 @@ output:
     > )
 
 derived:
-  total-expenses:
+  -
+    name: total-expenses
     type: number
     formula: expenses.transform(it.amount).sum
-  balance:
+  -
+    name: balance
     type: number
     formula: income.subtract(total-expenses)
 
 static:
-  income:
+  -
+    name: income
     type: number
     value: 2000
-  expenses:
+  -
+    name: expenses
     type: list(expense)
     value:
       > list(
@@ -33,9 +37,12 @@ static:
       > )
 
 structures:
-  expense:
+  -
+    name: expense
     properties:
-      name:
+      -
+        name: name
         type: text
-      amount:
+      -
+        name: amount
         type: number

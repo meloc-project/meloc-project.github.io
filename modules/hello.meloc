@@ -6,5 +6,6 @@ output:
     formula: if name = some then "Hello, {name}!" else "Hello, world!"
 
 inputs:
-    name:
+    -
+        name: name
         type: text?
