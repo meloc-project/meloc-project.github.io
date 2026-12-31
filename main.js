@@ -38,6 +38,27 @@ function run(source, inputs) {
 
 const plainType = (input) => input.type.replace(/\?$/, "");
 
+// `1,125` and `1.125` are a thousand and something for some people, and one and
+// something for others. `0,125` can only have decimals.
+const DOUBTFUL_NUMBER = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
+
+/** Reads a number of the calculator, which also admits a decimal comma. */
+function plainNumber(value) {
+  const number = value.trim();
+  // with a comma it is not valid in Meloc, so there is no result until it is clear
+  if (DOUBTFUL_NUMBER.test(number)) return number.replace(".", ",");
+  return /^-?\d+,\d+$/.test(number) ? number.replace(",", ".") : number;
+}
+
+/** What to write instead of a value that is not a number. */
+function numberProblem(value) {
+  const number = value.trim();
+  if (DOUBTFUL_NUMBER.test(number)) {
+    return `Is it ${number.replace(/[.,]/, "")} or ${number}0? Write it in one of these ways.`;
+  }
+  return "Write a number, such as 99.5 or 99,5, without separating the thousands.";
+}
+
 /** Texts are written without quotes in the form, and the rest as in Meloc. */
 function expression(input, value) {
   if (plainType(input) !== "text") return value.trim();
@@ -172,7 +193,7 @@ document.addEventListener("alpine:init", () => {
       const { code, place, message } = this.answer;
       if (!this.isApp || place !== `input '${input.name}'` || code === "input/missing") return "";
       if (code === "value/rule-not-met") return ruleProblem(message);
-      if (plainType(input) === "number") return "Write a number, such as 99.5.";
+      if (plainType(input) === "number") return numberProblem(this.values[input.name]);
       return message;
     },
 
@@ -224,7 +245,11 @@ document.addEventListener("alpine:init", () => {
       return Object.fromEntries(
         this.inputs
           .filter(({ name }) => this.values[name]?.trim())
-          .map((input) => [input.name, expression(input, this.values[input.name])]),
+          .map((input) => {
+            const value = this.values[input.name];
+            const isNumber = this.isApp && plainType(input) === "number";
+            return [input.name, isNumber ? plainNumber(value) : expression(input, value)];
+          }),
       );
     },
 
