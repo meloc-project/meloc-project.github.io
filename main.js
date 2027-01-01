@@ -36,9 +36,14 @@ const plainType = (input) => input.type.replace(/\?$/, "");
 // something for others. `0,125` can only have decimals.
 const DOUBTFUL_NUMBER = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
 
+/** People may write zeros at the beginning, but they are not valid in Meloc. */
+function withoutZeros(value) {
+  return value.trim().replace(/^(-?)0+(?=\d)/, "$1");
+}
+
 /** Reads a number of the calculator, which also admits a decimal comma. */
 function plainNumber(value) {
-  const number = value.trim();
+  const number = withoutZeros(value);
   // with a comma it is not valid in Meloc, so there is no result until it is clear
   if (DOUBTFUL_NUMBER.test(number)) return number.replace(".", ",");
   return /^-?\d+,\d+$/.test(number) ? number.replace(",", ".") : number;
@@ -46,7 +51,7 @@ function plainNumber(value) {
 
 /** What to write instead of a value that is not a number. */
 function numberProblem(value) {
-  const number = value.trim();
+  const number = withoutZeros(value);
   if (DOUBTFUL_NUMBER.test(number)) {
     return `Is it ${number.replace(/[.,]/, "")} or ${number}0? Write it in one of these ways.`;
   }
