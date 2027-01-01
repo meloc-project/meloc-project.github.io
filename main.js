@@ -3,12 +3,6 @@
 // Their documents are in the folder `modules`.
 const EXAMPLES = ["order-total", "hello", "budget-calculator", "customer-discount"];
 
-// Something to see from the start, without having to write anything.
-const FIRST_VALUES = {
-  "order-total": { subtotal: "200" },
-  "customer-discount": { subtotal: "200", kind: "customer.member" },
-};
-
 let compiled;
 let meloc;
 
@@ -165,7 +159,8 @@ document.addEventListener("alpine:init", () => {
       if (example !== this.example) return;
       this.original = source;
       this.source = source;
-      this.values = { ...FIRST_VALUES[example] };
+      this.values = {};
+      this.inputs = [];
       this.execute();
       this.updateLink();
     },
@@ -233,7 +228,10 @@ document.addEventListener("alpine:init", () => {
         let answer = run(this.source, this.provided());
         if (answer.inputs && JSON.stringify(answer.inputs) !== JSON.stringify(this.inputs)) {
           this.inputs = answer.inputs;
-          for (const { name } of this.inputs) this.values[name] ??= "";
+          // The first test gives something to see without having to write anything.
+          // Who only sees the calculator could take its values for their own.
+          const example = this.isApp ? {} : answer.example;
+          for (const { name } of this.inputs) this.values[name] ??= example[name] ?? "";
           answer = run(this.source, this.provided());
         }
         this.answer = answer;

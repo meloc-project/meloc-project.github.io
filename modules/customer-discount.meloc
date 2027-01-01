@@ -1,6 +1,22 @@
 doctype: meloc@0.1.0/module
 name: customer-discount
 
+output:
+  type: number
+  formula: subtotal.multiply(1.subtract(discount)).round-to(2)
+
+derived:
+  -
+    name: discount
+    type: number
+    result-by-option:
+      property: kind
+      results:
+        none: 0
+        regular: 0
+        member: 0.05
+        employee: 0.2
+
 inputs:
   -
     name: subtotal
@@ -25,22 +41,6 @@ selects:
       regular: Regular customer
       member: Club member ⭐
       employee: Employee
-
-derived:
-  -
-    name: discount
-    type: number
-    result-by-option:
-      property: kind
-      results:
-        none: 0
-        regular: 0
-        member: 0.05
-        employee: 0.2
-
-output:
-  type: number
-  formula: subtotal.multiply(1.subtract(discount)).round-to(2)
 
 tests:
   -
