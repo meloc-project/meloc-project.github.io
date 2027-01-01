@@ -190,16 +190,24 @@ document.addEventListener("alpine:init", () => {
 
     /** What is wrong with the value of an input, for who only sees the calculator. */
     problemOf(input) {
-      const { code, place, message } = this.answer;
-      if (!this.isApp || place !== `input '${input.name}'` || code === "input/missing") return "";
+      const error = this.errors.find(({ place }) => place === `input '${input.name}'`);
+      if (!this.isApp || !error || error.code === "input/missing") return "";
+      const { code, message } = error;
       if (code === "value/rule-not-met") return ruleProblem(message);
       if (plainType(input) === "number") return numberProblem(this.values[input.name]);
       return message;
     },
 
-    /** Whether the calculator only waits for a correct value. */
+    /** The errors of the last execution, which are several only in the inputs. */
+    get errors() {
+      return this.answer.errors ?? [];
+    },
+
+    /** Whether the calculator only waits for correct values. */
     get isWaiting() {
-      return /^input '[^']*'$/.test(this.answer.place ?? "");
+      const { code, place } = this.errors[0] ?? {};
+      // not the errors of the module, such as an input without a type
+      return /^(input|value)\//.test(code) && /^input '[^']*'$/.test(place);
     },
 
     get canBreak() {

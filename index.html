@@ -244,7 +244,7 @@
             <h2 class="title is-5 mt-5">Result</h2>
             <div aria-live="polite" :hidden="!(isApp)">
               <p class="calculation" :hidden="!(isReady && error === null)" x-text="output ?? '—'"></p>
-              <p :hidden="!(isReady && error !== null && isWaiting)" x-text="answer.code === 'input/missing' ? 'Fill in the form to see the result.' : 'Correct the value in red to see the result.'"></p>
+              <p :hidden="!(isReady && error !== null && isWaiting)" x-text="inputs.some((input) => problemOf(input)) ? 'Correct the values in red to see the result.' : 'Fill in the form to see the result.'"></p>
               <article class="message is-danger" :hidden="!(error !== null && !isWaiting)">
                 <div class="message-body">
                   <p>This calculator cannot give a result.</p>
