@@ -49,3 +49,20 @@ tests:
       subtotal: 100
       kind: customer.member
     expected-output: 95
+  -
+    intention: Employees get a 20% discount.
+    inputs:
+      subtotal: 100
+      kind: customer.employee
+    expected-output: 80
+  -
+    intention: Regular customers get no discount.
+    inputs:
+      subtotal: 100
+      kind: customer.regular
+    expected-output: 100
+  -
+    intention: Someone without an account gets no discount.
+    inputs:
+      subtotal: 100
+    expected-output: 100
